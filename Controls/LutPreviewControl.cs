@@ -23,6 +23,7 @@ namespace GammaPro.WinForms.Controls
             channel = GammaSettings.ChannelLinked;
             BackColor = SystemColors.Window;
             DoubleBuffered = true;
+            MinimumSize = new Size(LogicalMinimumSide, LogicalMinimumSide);
             TabStop = false;
 
             SetStyle(
@@ -31,9 +32,6 @@ namespace GammaPro.WinForms.Controls
                 ControlStyles.ResizeRedraw |
                 ControlStyles.UserPaint,
                 true);
-
-            ApplyDpiMetrics();
-            DpiChangedAfterParent += delegate { ApplyDpiMetrics(); };
         }
 
         public GammaRamp Ramp
@@ -69,13 +67,17 @@ namespace GammaPro.WinForms.Controls
             graphics.Clear(BackColor);
 
             var dpi = DpiHelper.GetDeviceDpi(this);
-            var plotBounds = GetPlotBounds(ClientRectangle, DpiHelper.Scale(LogicalPlotPadding, dpi));
+            var thinLineWidth = Math.Max(1f, DpiHelper.Scale(LogicalThinLineWidth, dpi));
+            var curveLineWidth = Math.Max(1f, DpiHelper.Scale(LogicalCurveLineWidth, dpi));
+            var strokeInset = (int)Math.Ceiling(Math.Max(thinLineWidth, curveLineWidth) / 2f);
+            var plotBounds = GetPlotBounds(
+                ClientRectangle,
+                DpiHelper.Scale(LogicalPlotPadding, dpi) + strokeInset);
             if (plotBounds.Width <= 2 || plotBounds.Height <= 2)
             {
                 return;
             }
 
-            var thinLineWidth = Math.Max(1f, DpiHelper.Scale(LogicalThinLineWidth, dpi));
             DrawGrid(graphics, plotBounds, thinLineWidth);
 
             DrawCurve(
@@ -83,14 +85,7 @@ namespace GammaPro.WinForms.Controls
                 plotBounds,
                 GetSelectedCurve(),
                 GetSelectedColor(),
-                Math.Max(1f, DpiHelper.Scale(LogicalCurveLineWidth, dpi)));
-        }
-
-        private void ApplyDpiMetrics()
-        {
-            var side = DpiHelper.Scale(LogicalMinimumSide, DpiHelper.GetDeviceDpi(this));
-            MinimumSize = new Size(side, side);
-            Invalidate();
+                curveLineWidth);
         }
 
         private static Rectangle GetPlotBounds(Rectangle clientRectangle, int plotPadding)

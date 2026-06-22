@@ -18,7 +18,8 @@ namespace GammaPro.WinForms
         private const int RootPaddingSize = 10;
         private const int PanelGap = 6;
         private const int ControlGap = 3;
-        private const int ButtonHeight = 28;
+        private const int CommandButtonDesignHeight = 28;
+        private const int TrackBarHeight = 28;
 
         private const int TopRowHeight = 225;
         private const int MonitorRowHeight = 62;
@@ -37,7 +38,7 @@ namespace GammaPro.WinForms
 
         private static readonly Padding GroupBoxContentPadding = new Padding(8, 6, 8, 6);
         private static readonly Padding ControlMargin = new Padding(ControlGap);
-        private static readonly Padding ComboBoxVisualMargin = new Padding(3, 0, 3, 4);
+        private static readonly Padding ComboBoxVisualMargin = new Padding(ControlGap);
         private static readonly Padding RadioButtonMargin = new Padding(0, 0, 28, 0);
         private static readonly Padding StatusTextPadding = new Padding(10, 0, 10, 0);
 
@@ -174,6 +175,13 @@ namespace GammaPro.WinForms
         {
             base.OnDpiChanged(e);
             RefreshWindowIcons();
+            ApplyCompactRowMetrics();
+        }
+
+        protected override void OnLoad(EventArgs e)
+        {
+            base.OnLoad(e);
+            ApplyCompactRowMetrics();
         }
 
         protected override void WndProc(ref Message m)
@@ -729,7 +737,7 @@ namespace GammaPro.WinForms
             trackBar.Dock = DockStyle.None;
             trackBar.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             trackBar.Margin = TrackBarVisualMargin;
-            trackBar.Height = ButtonHeight;
+            trackBar.Height = TrackBarHeight;
 
             textBox.Dock = DockStyle.None;
             textBox.Anchor = AnchorStyles.Left | AnchorStyles.Right;
@@ -755,7 +763,7 @@ namespace GammaPro.WinForms
             return new TrackBar
             {
                 AutoSize = false,
-                Height = ButtonHeight,
+                Height = TrackBarHeight,
                 Minimum = ToSliderValue(minimum),
                 Maximum = ToSliderValue(maximum),
                 SmallChange = 1,
@@ -814,8 +822,45 @@ namespace GammaPro.WinForms
             button.AutoSize = false;
             button.Anchor = AnchorStyles.Left | AnchorStyles.Right;
             button.Width = width;
-            button.Height = ButtonHeight;
+            button.Height = CommandButtonDesignHeight;
             button.Margin = ControlMargin;
+        }
+
+        private void ApplyCompactRowMetrics()
+        {
+            ApplyCompactCommandButtonHeight(hotkeyButton);
+            ApplyCompactCommandButtonHeight(saveButton);
+            ApplyCompactCommandButtonHeight(saveAsButton);
+            ApplyCompactCommandButtonHeight(deleteButton);
+            ApplyCompactCommandButtonHeight(resetButton);
+            ApplyCompactCommandButtonHeight(aboutButton);
+            ApplyCompactCommandButtonHeight(hideButton);
+            ApplyCompactCommandButtonHeight(exitButton);
+#if DEBUG
+            ApplyCompactCommandButtonHeight(debugButton);
+#endif
+            PerformLayout();
+        }
+
+        private static void ApplyCompactCommandButtonHeight(Button button)
+        {
+            if (button == null)
+            {
+                return;
+            }
+
+            button.Height = GetCompactCommandButtonHeight(button);
+        }
+
+        private static int GetCompactCommandButtonHeight(Button button)
+        {
+            var dpi = DpiHelper.GetDeviceDpi(button);
+            if (dpi <= DpiHelper.BaseDpi)
+            {
+                return CommandButtonDesignHeight;
+            }
+
+            return Math.Max(CommandButtonDesignHeight, button.GetPreferredSize(Size.Empty).Height);
         }
 
         private void ApplyLocalizedText()
@@ -852,6 +897,11 @@ namespace GammaPro.WinForms
             trayIcon.Text = localizationService.Text("AppTitle");
             RebuildTrayMenu();
             UpdateHotkeyButton();
+
+            if (IsHandleCreated)
+            {
+                ApplyCompactRowMetrics();
+            }
         }
 
         private void PopulateLanguageSelector()
