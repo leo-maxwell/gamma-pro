@@ -1,0 +1,74 @@
+name: Compile
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.artifact_arch }}
+    runs-on: windows-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - artifact_arch: x64
+            platform: x64
+            platform_target: x64
+            output_path: bin\x64\Release\
+            pe_machine: "8664"
+          - artifact_arch: arm64
+            platform: ARM64
+            platform_target: ARM64
+            output_path: bin\ARM64\Release\
+            pe_machine: "AA64"
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v3
+        with:
+          msbuild-architecture: x64
+
+      - name: Build
+        run: >
+          msbuild .\GammaPro.WinForms.csproj
+          /restore
+          /t:Rebuild
+          /m
+          /p:Configuration=Release
+          /p:Platform=${{ matrix.platform }}
+          /p:PlatformTarget=${{ matrix.platform_target }}
+          /p:OutputPath=${{ matrix.output_path }}
+          /v:minimal
+
+      - name: Verify executable architecture
+        shell: pwsh
+        run: |
+          $exe = Join-Path "${{ matrix.output_path }}" "GammaPro.exe"
+          if (-not (Test-Path $exe)) {
+            throw "Expected executable was not created: $exe"
+          }
+
+          $bytes = [System.IO.File]::ReadAllBytes((Resolve-Path $exe))
+          $peOffset = [BitConverter]::ToInt32($bytes, 0x3c)
+          $machine = [BitConverter]::ToUInt16($bytes, $peOffset + 4)
+          $expected = [Convert]::ToUInt16("${{ matrix.pe_machine }}", 16)
+
+          if ($machine -ne $expected) {
+            throw ("Unexpected machine type for {0}: 0x{1:X4}, expected 0x{2:X4}" -f $exe, $machine, $expected)
+          }
+
+          Get-ChildItem -Path "${{ matrix.output_path }}" -File | Select-Object Name, Length
+
+      - name: Upload executable artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: GammaPro-win-${{ matrix.artifact_arch }}
+          path: ${{ matrix.output_path }}
+          if-no-files-found: error

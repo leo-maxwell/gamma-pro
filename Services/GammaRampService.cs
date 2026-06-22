@@ -83,7 +83,18 @@ namespace GammaPro.WinForms.Services
 
         public bool TryApplyRamp(MonitorInfo monitor, GammaRamp ramp, out string errorMessage)
         {
+            bool setDeviceGammaRampRejected;
+            return TryApplyRamp(monitor, ramp, out errorMessage, out setDeviceGammaRampRejected);
+        }
+
+        public bool TryApplyRamp(
+            MonitorInfo monitor,
+            GammaRamp ramp,
+            out string errorMessage,
+            out bool setDeviceGammaRampRejected)
+        {
             errorMessage = string.Empty;
+            setDeviceGammaRampRejected = false;
 
             if (ramp == null)
             {
@@ -96,7 +107,7 @@ namespace GammaPro.WinForms.Services
                 return false;
             }
 
-            return TrySetRamp(monitor, ramp, "SetDeviceGammaRamp", out errorMessage);
+            return TrySetRamp(monitor, ramp, "SetDeviceGammaRamp", out errorMessage, out setDeviceGammaRampRejected);
         }
 
         public bool TryRestoreOriginalRamp(MonitorInfo monitor, out string errorMessage)
@@ -192,7 +203,19 @@ namespace GammaPro.WinForms.Services
 
         private static bool TrySetRamp(MonitorInfo monitor, GammaRamp ramp, string operationName, out string errorMessage)
         {
+            bool setDeviceGammaRampRejected;
+            return TrySetRamp(monitor, ramp, operationName, out errorMessage, out setDeviceGammaRampRejected);
+        }
+
+        private static bool TrySetRamp(
+            MonitorInfo monitor,
+            GammaRamp ramp,
+            string operationName,
+            out string errorMessage,
+            out bool setDeviceGammaRampRejected)
+        {
             errorMessage = string.Empty;
+            setDeviceGammaRampRejected = false;
 
             if (!TryValidateMonitor(monitor, out errorMessage))
             {
@@ -223,6 +246,7 @@ namespace GammaPro.WinForms.Services
                 if (!NativeMethods.SetDeviceGammaRamp(deviceContext, nativeRamp))
                 {
                     errorMessage = FormatWin32Error(operationName);
+                    setDeviceGammaRampRejected = true;
                     return false;
                 }
 

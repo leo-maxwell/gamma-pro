@@ -200,9 +200,13 @@ The `Normal` profile name is always displayed as `Normal` in all languages.
 
 The `Normal` profile cannot be deleted or renamed.
 
-If the active profile is `Normal` and the user edits its name, pressing Enter or Save must show an error and revert the combobox text to `Normal`.
+If the active profile is `Normal`, slider, textbox, and channel changes may still apply immediately to the selected monitor as temporary adjustments.
 
-To create a profile based on `Normal`, the user must use Save As.
+When Save is clicked while `Normal` is active, only the `Normal` hotkey may be saved. Name edits and color adjustments must not be persisted to `Normal`.
+
+If Save is clicked while `Normal` has an edited name or non-default color settings, the application must show a warning, revert the combobox text to `Normal`, and recommend using New to create a custom profile.
+
+To create a profile based on temporary `Normal` adjustments, the user must use New.
 
 ### 4.3 Profile Actions
 
@@ -224,7 +228,7 @@ Slider and textbox changes apply to the selected monitor immediately, but they d
 
 Switching profiles or exiting discards unsaved changes without prompting.
 
-Save writes the current profile state to `Gamma Pro.json`.
+Save writes the current profile state to `Gamma Pro.json`, except that Save on `Normal` writes only the profile hotkey and keeps `Normal` name/color settings at default.
 
 Save As creates a new profile using the current adjustment values, channel, and hotkey.
 
@@ -389,9 +393,9 @@ Hotkeys must consist of:
 * zero or more modifiers from `Ctrl`, `Alt`, `Shift`, and `Win`
 * exactly one non-modifier key
 
-Plain single-letter hotkeys without modifiers are disallowed.
+Hotkeys with at least one modifier are allowed for any non-modifier Windows virtual key unless the combination is reserved by Gamma Pro, duplicates another profile hotkey, is a disallowed common editing shortcut, or cannot be registered by Windows.
 
-Common editing shortcuts are disallowed even if `RegisterHotKey` accepts them, including:
+Common editing shortcuts are disallowed only in their exact `Ctrl` form, even if `RegisterHotKey` accepts them:
 
 ```text
 Ctrl+C
@@ -402,11 +406,34 @@ Ctrl+A
 Ctrl+S
 ```
 
-Hotkeys without modifiers are allowed only for function keys `F1` through `F24`.
+For example, `Ctrl+Shift+C` is allowed unless `RegisterHotKey` rejects it.
 
-Plain letters, digits, numpad digits, punctuation keys, navigation keys, and editing keys require at least one modifier.
+Hotkeys without modifiers are allowed only for:
+
+```text
+F1 through F24
+media keys
+browser keys
+launch keys
+Pause
+```
+
+Plain letters, digits, numpad digits, punctuation keys, `Space`, `Enter`, `Tab`, navigation keys, and editing keys require at least one modifier.
+
+`Esc` cannot be assigned as a profile hotkey because it is reserved for canceling hotkey recording.
 
 A hotkey already assigned to another Gamma Pro profile is invalid.
+
+Gamma Pro focused-window shortcuts cannot be assigned as profile hotkeys:
+
+```text
+Ctrl+S
+Ctrl+N
+Ctrl+Q
+Ctrl+Z
+Ctrl+H
+Ctrl+,
+```
 
 System-reserved combinations and combinations that `RegisterHotKey` cannot register are invalid.
 
@@ -423,7 +450,8 @@ Recording
 While recording:
 
 * `Esc` cancels recording and keeps the previous hotkey.
-* `Delete` or `Backspace` clears the profile hotkey.
+* unmodified `Delete` or `Backspace` clears the profile hotkey.
+* modified `Delete` or `Backspace`, such as `Ctrl+Delete` or `Shift+Backspace`, is recorded as a hotkey if valid.
 * an invalid key combination shows a pop-up error.
 
 A newly recorded or cleared hotkey must be registered or unregistered immediately for the current session.
@@ -583,7 +611,7 @@ The second row contains one full-width Monitor panel.
 
 The Monitor panel uses a single-row layout:
 
-* left side: `Monitor` label, localized
+* left side: `Apply to` label, localized
 * right side: monitor dropdown
 
 The dropdown begins around the middle of the panel and extends toward the right edge, with appropriate spacing.
@@ -739,6 +767,23 @@ The Hide button is placed to the left of the Exit button with default spacing.
 
 The About button and language dropdown are grouped in the center with default spacing between them.
 
+Hovering over the Save, New, Delete, Reset, Hide, and Exit buttons shows shortcut tooltips:
+
+```text
+Save: Ctrl+S
+New: Ctrl+N
+Delete: Delete
+Reset: Ctrl+Z
+Hide: Ctrl+H
+Exit: Ctrl+Q
+```
+
+The Delete tooltip must still be visible when the Delete button is disabled for the `Normal` profile.
+
+The Reset, Hide, and Exit shortcuts must work when any Gamma Pro window has focus, including the About window.
+
+The Save, New, and Delete shortcuts only need to work while the main window or one of its child controls has focus.
+
 ---
 
 ## 15. About Window
@@ -750,6 +795,7 @@ The About window shows:
 ```text
 By: Leo Maxwell
 Under GPL v3
+Special thanks to Nyaacinth!
 Source: https://github.com/leo-maxwell/gamma-pro
 ```
 
@@ -790,6 +836,8 @@ When the user enters a valid textbox value and commits it by pressing Enter or m
 
 When a successfully registered hotkey is triggered, the corresponding profile must apply immediately to the selected monitor.
 
+If an immediate apply attempt is rejected by `SetDeviceGammaRamp` because the selected display does not support that gamma, brightness, and contrast combination, the application must keep the last successfully applied settings and return the UI controls and LUT preview to that state.
+
 ---
 
 ## 18. Error Handling
@@ -797,6 +845,12 @@ When a successfully registered hotkey is triggered, the corresponding profile mu
 If `GetDeviceGammaRamp` or `SetDeviceGammaRamp` fails for the selected monitor, the application must not crash.
 
 It must show a concise error in the status area and leave the UI values unchanged.
+
+If a user-driven slider, textbox, channel, or profile apply attempt is rejected specifically by `SetDeviceGammaRamp`, the application must show a localized warning that the range is not supported by the selected display, restore the last successfully applied settings in the UI, and show the same localized warning in the status area.
+
+Background global profile hotkey applies must not show this pop-up; they may report the localized warning in the status area only.
+
+Default color restore during exit must remain silent.
 
 Invalid user input must show a pop-up error and revert to the last valid value.
 
@@ -816,9 +870,21 @@ Clicking Reset must:
 6. apply the default color settings to the selected monitor
 7. update the UI
 
+The Gamma Pro window shortcut `Ctrl+Z` behaves the same as clicking Reset when any Gamma Pro window has focus.
+
+The focused-window shortcut `Ctrl+S` behaves the same as clicking Save.
+
+The focused-window shortcut `Ctrl+N` behaves the same as clicking New.
+
+The focused-window shortcut `Delete` behaves the same as clicking Delete when Delete is enabled, and does nothing when Delete is disabled.
+
 ### 19.2 Hide
 
 Clicking Hide hides the main window and keeps Gamma Pro running in the background.
+
+The Gamma Pro window shortcut `Ctrl+H` behaves the same as clicking Hide when any Gamma Pro window has focus.
+
+If `Ctrl+H` is pressed while a Gamma Pro window other than the main window has focus, all non-main Gamma Pro windows must close before the main window is hidden.
 
 ### 19.3 Exit
 
@@ -826,6 +892,12 @@ Clicking Exit must:
 
 1. apply default color settings to the currently selected monitor
 2. exit the application immediately
+
+The Gamma Pro window shortcut `Ctrl+Q` behaves the same as clicking Exit when any Gamma Pro window has focus.
+
+If `Ctrl+Q` is pressed while a Gamma Pro window other than the main window has focus, all non-main Gamma Pro windows must close before Gamma Pro exits.
+
+The focused-window shortcut `Ctrl+,` is reserved and consumed but has no behavior yet.
 
 Default color settings are:
 

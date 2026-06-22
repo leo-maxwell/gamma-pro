@@ -13,11 +13,12 @@ namespace GammaPro.WinForms.Services
         public const int WmHotkey = 0x0312;
 
         private readonly Form owner;
+        private readonly LocalizationService localizationService;
         private readonly Dictionary<int, string> profileNamesById;
         private int nextId;
         private bool disposed;
 
-        public HotkeyManager(Form owner)
+        public HotkeyManager(Form owner, LocalizationService localizationService)
         {
             if (owner == null)
             {
@@ -25,6 +26,7 @@ namespace GammaPro.WinForms.Services
             }
 
             this.owner = owner;
+            this.localizationService = localizationService ?? new LocalizationService(AppConfig.LanguageEnglish);
             profileNamesById = new Dictionary<int, string>();
             nextId = 1;
         }
@@ -119,16 +121,22 @@ namespace GammaPro.WinForms.Services
 
                 HotkeyBinding normalized;
                 string validationError;
+                if (HotkeyBinding.IsReservedAppShortcut(hotkey))
+                {
+                    warnings.Add(profile.Name + ": " + localizationService.Text("ReservedAppShortcutHotkey"));
+                    continue;
+                }
+
                 if (!HotkeyBinding.TryNormalize(hotkey, out normalized, out validationError))
                 {
-                    warnings.Add(profile.Name + ": " + validationError);
+                    warnings.Add(profile.Name + ": " + localizationService.LocalizeKnownMessage(validationError));
                     continue;
                 }
 
                 var signature = normalized.GetSignature();
                 if (usedSignatures.Contains(signature))
                 {
-                    warnings.Add(profile.Name + ": hotkey duplicates another profile.");
+                    warnings.Add(profile.Name + ": " + localizationService.Text("SavedHotkeyDuplicatesAnotherProfile"));
                     continue;
                 }
 
@@ -145,16 +153,16 @@ namespace GammaPro.WinForms.Services
             }
         }
 
-        private static string FormatWin32Error(string operation)
+        private string FormatWin32Error(string operation)
         {
             var errorCode = Marshal.GetLastWin32Error();
             if (errorCode == 0)
             {
-                return operation + " failed.";
+                return localizationService.Format("RegisterHotkeyFailed", operation);
             }
 
-            return string.Format(
-                "{0} failed with Win32 error {1}: {2}",
+            return localizationService.Format(
+                "RegisterHotkeyFailedWithCode",
                 operation,
                 errorCode,
                 new Win32Exception(errorCode).Message);

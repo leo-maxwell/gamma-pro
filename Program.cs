@@ -1,4 +1,5 @@
 using GammaPro.WinForms.Services;
+using GammaPro.WinForms.Models;
 using System;
 using System.Collections.Specialized;
 using System.Configuration;
@@ -40,9 +41,17 @@ namespace GammaPro.WinForms
                     }
                     catch (PortableConfigException ex)
                     {
+                        var localizationService = new LocalizationService(AppConfig.DetectSystemLanguage());
+                        var message = localizationService.LocalizeKnownMessage(ex.Message);
+                        if (localizationService.Language != AppConfig.LanguageEnglish
+                            && string.Equals(message, ex.Message, StringComparison.Ordinal))
+                        {
+                            message = localizationService.Text("ConfigErrorMessage");
+                        }
+
                         MessageBox.Show(
-                            ex.Message,
-                            "Gamma Pro configuration error",
+                            message,
+                            localizationService.Text("ConfigErrorTitle"),
                             MessageBoxButtons.OK,
                             MessageBoxIcon.Error);
                     }

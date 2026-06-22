@@ -21,10 +21,12 @@ namespace GammaPro.WinForms.Models
         public override string ToString()
         {
             var displayName = string.IsNullOrWhiteSpace(FriendlyName)
-                ? "Unknown monitor"
+                ? DeviceName
                 : FriendlyName;
 
-            return string.Format("Display {0}: {1}", DisplayNumber, displayName);
+            return string.IsNullOrWhiteSpace(displayName)
+                ? DisplayNumber.ToString()
+                : string.Format("{0}: {1}", DisplayNumber, displayName);
         }
     }
 }

@@ -19,7 +19,7 @@ namespace GammaPro.WinForms
         private const int RootPaddingSize = 10;
         private const int PanelGap = 6;
         private const int ControlGap = 3;
-        private const int CommandButtonDesignHeight = 28;
+        private const int CommandButtonDesignHeight = 23;
         private const int TrackBarHeight = 28;
 
         private const int TopRowHeight = 225;
@@ -28,9 +28,12 @@ namespace GammaPro.WinForms
         private const int StatusRowHeight = 40;
         private const int FooterRowHeight = 34;
 
-        private const string LanguageDisplayEnglish = "English";
-        private const string LanguageDisplaySimplifiedChinese = "简体中文";
-        private const string LanguageDisplayTraditionalChinese = "繁體中文";
+        private const string SaveShortcutText = "Ctrl+S";
+        private const string NewShortcutText = "Ctrl+N";
+        private const string DeleteShortcutText = "Delete";
+        private const string ResetShortcutText = "Ctrl+Z";
+        private const string HideShortcutText = "Ctrl+H";
+        private const string ExitShortcutText = "Ctrl+Q";
 
         private static readonly Padding RootPadding = new Padding(RootPaddingSize);
         private static readonly Padding NoPadding = Padding.Empty;
@@ -64,6 +67,7 @@ namespace GammaPro.WinForms
         private readonly GammaRampService gammaRampService;
         private readonly LocalizationService localizationService;
         private readonly ToolTip toolTip;
+        private AppFooterShortcutMessageFilter appFooterShortcutMessageFilter;
         private Icon windowIcon;
         private Icon titleIcon;
         private Icon trayIconImage;
@@ -128,9 +132,6 @@ namespace GammaPro.WinForms
         private Button aboutButton;
         private Button hideButton;
         private Button exitButton;
-#if DEBUG
-        private Button debugButton;
-#endif
         private LutPreviewControl lutPreviewControl;
 
         public MainForm(EventWaitHandle activationEvent)
@@ -146,8 +147,8 @@ namespace GammaPro.WinForms
 
             string configStatus;
             appConfig = portableConfigService.Load(out configStatus);
-            profileService = new ProfileService(portableConfigService, appConfig);
             localizationService = new LocalizationService(appConfig.Language);
+            profileService = new ProfileService(portableConfigService, appConfig, localizationService);
 
             activeProfile = profileService.GetNormalProfile();
             currentSettings = GammaSettings.CreateDefault();
@@ -156,7 +157,7 @@ namespace GammaPro.WinForms
             InitializeComponent();
             SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
             SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
-            hotkeyManager = new HotkeyManager(this);
+            hotkeyManager = new HotkeyManager(this, localizationService);
             RegisterActivationSignal();
 
             ApplyLocalizedText();
@@ -166,6 +167,9 @@ namespace GammaPro.WinForms
             SyncControlsFromSettings();
             UpdatePreview();
             RegisterSavedHotkeys(configStatus);
+
+            appFooterShortcutMessageFilter = new AppFooterShortcutMessageFilter(this);
+            Application.AddMessageFilter(appFooterShortcutMessageFilter);
         }
 
         protected override void OnHandleCreated(EventArgs e)
@@ -196,7 +200,7 @@ namespace GammaPro.WinForms
                 string profileName;
                 if (hotkeyManager.TryGetProfileName(m, out profileName))
                 {
-                    ApplyProfileByName(profileName, true);
+                    ApplyProfileByName(profileName, true, false);
                     return;
                 }
             }
@@ -211,11 +215,22 @@ namespace GammaPro.WinForms
                 return true;
             }
 
+            if (TryHandleFocusedShortcut(keyData))
+            {
+                return true;
+            }
+
             return base.ProcessCmdKey(ref msg, keyData);
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            if (appFooterShortcutMessageFilter != null)
+            {
+                Application.RemoveMessageFilter(appFooterShortcutMessageFilter);
+                appFooterShortcutMessageFilter = null;
+            }
+
             if (activationRegistration != null)
             {
                 activationRegistration.Unregister(null);
@@ -289,6 +304,7 @@ namespace GammaPro.WinForms
                     + FooterRowHeight);
             FormClosing += OnMainFormClosing;
             Deactivate += OnMainFormDeactivated;
+            KeyDown += OnMainFormKeyDown;
 
             CreateControls();
 
@@ -432,9 +448,6 @@ namespace GammaPro.WinForms
             aboutButton = new Button();
             hideButton = new Button();
             exitButton = new Button();
-#if DEBUG
-            debugButton = new Button();
-#endif
             lutPreviewControl = new LutPreviewControl();
 
             ConfigureTrackBarEvents(gammaTrackBar, AdjustmentKind.Gamma);
@@ -628,9 +641,11 @@ namespace GammaPro.WinForms
             table.RowStyles.Add(new RowStyle(SizeType.Absolute, 40f));
 
             colorProfileLabel.Dock = DockStyle.Fill;
-            colorProfileLabel.TextAlign = ContentAlignment.MiddleLeft;
+            colorProfileLabel.Margin = ComboBoxVisualMargin;
+            colorProfileLabel.TextAlign = ContentAlignment.BottomLeft;
             hotkeyLabel.Dock = DockStyle.Fill;
-            hotkeyLabel.TextAlign = ContentAlignment.MiddleLeft;
+            hotkeyLabel.Margin = ControlMargin;
+            hotkeyLabel.TextAlign = ContentAlignment.BottomLeft;
 
             table.Controls.Add(colorProfileLabel, 0, 0);
             table.Controls.Add(hotkeyLabel, 1, 0);
@@ -639,6 +654,7 @@ namespace GammaPro.WinForms
             table.Controls.Add(saveButton, 2, 1);
             table.Controls.Add(saveAsButton, 3, 1);
             table.Controls.Add(deleteButton, 4, 1);
+            ConfigureDisabledDeleteShortcutToolTip(table);
 
             profilesGroupBox.Controls.Add(table);
             return profilesGroupBox;
@@ -654,11 +670,6 @@ namespace GammaPro.WinForms
                 RowCount = 1
             };
             row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f));
-#if DEBUG
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 66f));
-#else
-            row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0f));
-#endif
             row.RowStyles.Add(new RowStyle(SizeType.Percent, 100f));
 
             statusPanel.BackColor = StatusOkColor;
@@ -671,17 +682,6 @@ namespace GammaPro.WinForms
             statusPanel.Controls.Add(statusLabel);
 
             row.Controls.Add(statusPanel, 0, 0);
-#if DEBUG
-            ConfigureCommandButton(debugButton, 60);
-            debugButton.Click += delegate
-            {
-                if (!string.IsNullOrWhiteSpace(latestRawError))
-                {
-                    Clipboard.SetText(latestRawError);
-                }
-            };
-            row.Controls.Add(debugButton, 1, 0);
-#endif
             return row;
         }
 
@@ -885,39 +885,60 @@ namespace GammaPro.WinForms
 
         private void ApplyCompactRowMetrics()
         {
-            ApplyCompactCommandButtonHeight(hotkeyButton);
-            ApplyCompactCommandButtonHeight(saveButton);
-            ApplyCompactCommandButtonHeight(saveAsButton);
-            ApplyCompactCommandButtonHeight(deleteButton);
-            ApplyCompactCommandButtonHeight(resetButton);
-            ApplyCompactCommandButtonHeight(aboutButton);
-            ApplyCompactCommandButtonHeight(hideButton);
-            ApplyCompactCommandButtonHeight(exitButton);
-#if DEBUG
-            ApplyCompactCommandButtonHeight(debugButton);
-#endif
+            var buttonHeight = GetCompactCommandButtonHeight(
+                hotkeyButton,
+                saveButton,
+                saveAsButton,
+                deleteButton,
+                resetButton,
+                aboutButton,
+                hideButton,
+                exitButton
+                );
+
+            ApplyCommandButtonHeight(hotkeyButton, buttonHeight);
+            ApplyCommandButtonHeight(saveButton, buttonHeight);
+            ApplyCommandButtonHeight(saveAsButton, buttonHeight);
+            ApplyCommandButtonHeight(deleteButton, buttonHeight);
+            ApplyCommandButtonHeight(resetButton, buttonHeight);
+            ApplyCommandButtonHeight(aboutButton, buttonHeight);
+            ApplyCommandButtonHeight(hideButton, buttonHeight);
+            ApplyCommandButtonHeight(exitButton, buttonHeight);
             PerformLayout();
         }
 
-        private static void ApplyCompactCommandButtonHeight(Button button)
+        private static void ApplyCommandButtonHeight(Button button, int height)
         {
             if (button == null)
             {
                 return;
             }
 
-            button.Height = GetCompactCommandButtonHeight(button);
+            button.Height = height;
         }
 
-        private static int GetCompactCommandButtonHeight(Button button)
+        private static int GetCompactCommandButtonHeight(params Button[] buttons)
         {
-            var dpi = DpiHelper.GetDeviceDpi(button);
-            if (dpi <= DpiHelper.BaseDpi)
+            var height = CommandButtonDesignHeight;
+            if (buttons == null)
             {
-                return CommandButtonDesignHeight;
+                return height;
             }
 
-            return Math.Max(CommandButtonDesignHeight, button.GetPreferredSize(Size.Empty).Height);
+            for (var index = 0; index < buttons.Length; index++)
+            {
+                var button = buttons[index];
+                if (button == null)
+                {
+                    continue;
+                }
+
+                var dpi = DpiHelper.GetDeviceDpi(button);
+                height = Math.Max(height, DpiHelper.Scale(CommandButtonDesignHeight, dpi));
+                height = Math.Max(height, button.GetPreferredSize(Size.Empty).Height);
+            }
+
+            return height;
         }
 
         private void ApplyLocalizedText()
@@ -932,7 +953,7 @@ namespace GammaPro.WinForms
             gammaLabel.Text = localizationService.Text("Gamma");
             brightnessLabel.Text = localizationService.Text("Brightness");
             contrastLabel.Text = localizationService.Text("Contrast");
-            monitorLabel.Text = localizationService.Text("Monitor");
+            monitorLabel.Text = localizationService.Text("ApplyTo");
             colorProfileLabel.Text = localizationService.Text("ColorProfile");
             hotkeyLabel.Text = localizationService.Text("Hotkey");
 
@@ -948,9 +969,7 @@ namespace GammaPro.WinForms
             aboutButton.Text = localizationService.Text("About");
             hideButton.Text = localizationService.Text("Hide");
             exitButton.Text = localizationService.Text("Exit");
-#if DEBUG
-            debugButton.Text = localizationService.Text("Debug");
-#endif
+            ApplyShortcutToolTips();
             trayIcon.Text = localizationService.Text("AppTitle");
             RebuildTrayMenu();
             UpdateHotkeyButton();
@@ -967,9 +986,9 @@ namespace GammaPro.WinForms
             try
             {
                 languageComboBox.Items.Clear();
-                languageComboBox.Items.Add(new LanguageItem(AppConfig.LanguageEnglish, LanguageDisplayEnglish));
-                languageComboBox.Items.Add(new LanguageItem(AppConfig.LanguageSimplifiedChinese, LanguageDisplaySimplifiedChinese));
-                languageComboBox.Items.Add(new LanguageItem(AppConfig.LanguageTraditionalChinese, LanguageDisplayTraditionalChinese));
+                languageComboBox.Items.Add(new LanguageItem(AppConfig.LanguageEnglish, localizationService.Text("English")));
+                languageComboBox.Items.Add(new LanguageItem(AppConfig.LanguageSimplifiedChinese, localizationService.Text("SimplifiedChinese")));
+                languageComboBox.Items.Add(new LanguageItem(AppConfig.LanguageTraditionalChinese, localizationService.Text("TraditionalChinese")));
 
                 for (var index = 0; index < languageComboBox.Items.Count; index++)
                 {
@@ -1043,17 +1062,20 @@ namespace GammaPro.WinForms
                 monitors = monitorService.GetMonitors();
                 if (monitors == null || monitors.Count == 0)
                 {
-                    monitorComboBox.Items.Add("No monitors detected");
+                    monitorComboBox.Items.Add(localizationService.Text("NoMonitorsDetectedShort"));
                     monitorComboBox.SelectedIndex = 0;
                     monitorComboBox.Enabled = false;
                     selectedMonitor = null;
-                    SetStatus("No monitors detected.", true);
+                    SetStatus(localizationService.Text("NoMonitorsDetected"), true);
                     return;
                 }
 
                 foreach (var monitor in monitors)
                 {
-                    monitorComboBox.Items.Add(new MonitorListItem(monitor, localizationService.Text("Display")));
+                    monitorComboBox.Items.Add(new MonitorListItem(
+                        monitor,
+                        localizationService.Text("Display"),
+                        localizationService.Text("UnknownMonitor")));
                 }
 
                 monitorComboBox.Enabled = true;
@@ -1081,7 +1103,10 @@ namespace GammaPro.WinForms
                 var selectedIndex = 0;
                 for (var index = 0; index < monitors.Count; index++)
                 {
-                    monitorComboBox.Items.Add(new MonitorListItem(monitors[index], localizationService.Text("Display")));
+                    monitorComboBox.Items.Add(new MonitorListItem(
+                        monitors[index],
+                        localizationService.Text("Display"),
+                        localizationService.Text("UnknownMonitor")));
                     if (string.Equals(monitors[index].DeviceName, currentDeviceName, StringComparison.OrdinalIgnoreCase))
                     {
                         selectedIndex = index;
@@ -1207,7 +1232,7 @@ namespace GammaPro.WinForms
                     break;
             }
 
-            ApplySettingsFromUser(nextSettings, "Applied to " + GetSelectedMonitorDisplayText() + ".");
+            ApplySettingsFromUser(nextSettings, GetAppliedStatus());
         }
 
         private void CommitTextBox(AdjustmentKind kind)
@@ -1239,7 +1264,7 @@ namespace GammaPro.WinForms
                     break;
             }
 
-            ApplySettingsFromUser(nextSettings, "Applied to " + GetSelectedMonitorDisplayText() + ".");
+            ApplySettingsFromUser(nextSettings, GetAppliedStatus());
         }
 
         private bool TryReadTextBox(AdjustmentKind kind, out double value)
@@ -1249,7 +1274,7 @@ namespace GammaPro.WinForms
             if (!double.TryParse(text, NumberStyles.Float, CultureInfo.CurrentCulture, out value) &&
                 !double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
             {
-                ShowInputError("Enter a numeric value.");
+                ShowInputError(localizationService.Text("EnterNumericValue"));
                 return false;
             }
 
@@ -1257,7 +1282,7 @@ namespace GammaPro.WinForms
             {
                 if (value < GammaSettings.MinimumBrightness || value > GammaSettings.MaximumBrightness)
                 {
-                    ShowInputError("Brightness must be between -50 and 50.");
+                    ShowInputError(localizationService.Text("BrightnessRangeError"));
                     return false;
                 }
 
@@ -1266,13 +1291,13 @@ namespace GammaPro.WinForms
 
             if (kind == AdjustmentKind.Gamma && (value < GammaSettings.MinimumGamma || value > GammaSettings.MaximumGamma))
             {
-                ShowInputError("Gamma must be between 0.20 and 4.45.");
+                ShowInputError(localizationService.Text("GammaRangeError"));
                 return false;
             }
 
             if (kind == AdjustmentKind.Contrast && (value < GammaSettings.MinimumContrast || value > GammaSettings.MaximumContrast))
             {
-                ShowInputError("Contrast must be between 0.20 and 5.00.");
+                ShowInputError(localizationService.Text("ContrastRangeError"));
                 return false;
             }
 
@@ -1308,7 +1333,7 @@ namespace GammaPro.WinForms
 
             var nextSettings = currentSettings.Clone();
             nextSettings.Channel = radioButton.Tag as string;
-            ApplySettingsFromUser(nextSettings, "Applied to " + GetSelectedMonitorDisplayText() + ".");
+            ApplySettingsFromUser(nextSettings, GetAppliedStatus());
         }
 
         private void OnMonitorSelectionChanged(object sender, EventArgs e)
@@ -1323,20 +1348,21 @@ namespace GammaPro.WinForms
             selectedMonitor = GetSelectedMonitor();
             if (selectedMonitor == null)
             {
-                SetStatus("No monitor selected.", true);
+                SetStatus(localizationService.Text("NoMonitorSelected"), true);
                 return;
             }
 
             string errorMessage;
-            if (TryApplySettingsToSelectedMonitor(currentSettings, out errorMessage))
+            bool unsupportedRange;
+            if (TryApplySettingsToSelectedMonitor(currentSettings, out errorMessage, out unsupportedRange))
             {
-                SetStatus("Applied to " + GetSelectedMonitorDisplayText() + ".");
+                SetStatus(GetAppliedStatus());
                 return;
             }
 
             selectedMonitor = previousMonitor;
             SelectMonitor(previousMonitor);
-            SetStatus("Apply failed: " + errorMessage, true, errorMessage);
+            HandleApplyFailure(errorMessage, unsupportedRange, true);
         }
 
         private void OnProfileSelectionChanged(object sender, EventArgs e)
@@ -1374,6 +1400,11 @@ namespace GammaPro.WinForms
 
         private void OnSaveAsClicked(object sender, EventArgs e)
         {
+            SaveAsActiveProfile();
+        }
+
+        private void SaveAsActiveProfile()
+        {
             CancelHotkeyRecording();
             try
             {
@@ -1399,6 +1430,11 @@ namespace GammaPro.WinForms
         }
 
         private void OnDeleteClicked(object sender, EventArgs e)
+        {
+            DeleteActiveProfile();
+        }
+
+        private void DeleteActiveProfile()
         {
             CancelHotkeyRecording();
             if (activeProfile == null)
@@ -1458,13 +1494,14 @@ namespace GammaPro.WinForms
             }
 
             var keyCode = keyData & Keys.KeyCode;
+            var modifiers = keyData & Keys.Modifiers;
             if (keyCode == Keys.Escape)
             {
                 CancelHotkeyRecording();
                 return true;
             }
 
-            if (keyCode == Keys.Delete || keyCode == Keys.Back)
+            if ((keyCode == Keys.Delete || keyCode == Keys.Back) && modifiers == Keys.None)
             {
                 CommitRecordedHotkey(null);
                 return true;
@@ -1480,6 +1517,15 @@ namespace GammaPro.WinForms
                 (keyData & Keys.Control) == Keys.Control,
                 (keyData & Keys.Alt) == Keys.Alt,
                 (keyData & Keys.Shift) == Keys.Shift);
+            if (HotkeyBinding.IsReservedAppShortcut(binding))
+            {
+                RestoreHotkeyBeforeRecording();
+                RestoreSessionHotkeysBeforeRecording();
+                EndHotkeyRecording();
+                ShowHotkeyError(HotkeyBinding.ReservedAppShortcutErrorMessage);
+                return true;
+            }
+
             HotkeyBinding normalized;
             string errorMessage;
             if (!HotkeyBinding.TryNormalize(binding, out normalized, out errorMessage))
@@ -1493,6 +1539,116 @@ namespace GammaPro.WinForms
 
             CommitRecordedHotkey(normalized);
             return true;
+        }
+
+        private bool TryHandleFocusedShortcut(Keys keyData)
+        {
+            var modifiers = keyData & Keys.Modifiers;
+            var keyCode = keyData & Keys.KeyCode;
+
+            if (modifiers == Keys.Control)
+            {
+                if (keyCode == Keys.S)
+                {
+                    CancelHotkeyRecording();
+                    SaveActiveProfile();
+                    return true;
+                }
+
+                if (keyCode == Keys.N)
+                {
+                    SaveAsActiveProfile();
+                    return true;
+                }
+
+                if (keyCode == Keys.Q)
+                {
+                    ExitApplication();
+                    return true;
+                }
+
+                if (keyCode == Keys.Z)
+                {
+                    ResetToNormalProfile();
+                    return true;
+                }
+
+                if (keyCode == Keys.H)
+                {
+                    HideMainWindow();
+                    return true;
+                }
+
+                if (keyCode == Keys.Oemcomma)
+                {
+                    return true;
+                }
+
+                return false;
+            }
+
+            if (modifiers == Keys.None && keyCode == Keys.Delete)
+            {
+                if (deleteButton.Enabled)
+                {
+                    DeleteActiveProfile();
+                }
+
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool TryHandleAppFooterShortcut(Keys keyData, Form focusedForm)
+        {
+            if (isRecordingHotkey)
+            {
+                return false;
+            }
+
+            var modifiers = keyData & Keys.Modifiers;
+            if (modifiers != Keys.Control)
+            {
+                return false;
+            }
+
+            var keyCode = keyData & Keys.KeyCode;
+            if (keyCode == Keys.Q)
+            {
+                CloseNonMainWindowsIfNeeded(focusedForm);
+                ExitApplication();
+                return true;
+            }
+
+            if (keyCode == Keys.H)
+            {
+                CloseNonMainWindowsIfNeeded(focusedForm);
+                HideMainWindow();
+                return true;
+            }
+
+            if (keyCode == Keys.Z)
+            {
+                ResetToNormalProfile();
+                return true;
+            }
+
+            return false;
+        }
+
+        private void OnMainFormKeyDown(object sender, KeyEventArgs e)
+        {
+            if (isRecordingHotkey)
+            {
+                return;
+            }
+
+            if (TryHandleFocusedShortcut(e.KeyData))
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+            }
         }
 
         private void OnLanguageSelectionChanged(object sender, EventArgs e)
@@ -1527,14 +1683,13 @@ namespace GammaPro.WinForms
 
         private void OnResetClicked(object sender, EventArgs e)
         {
-            CancelHotkeyRecording();
-            ApplyProfile(profileService.GetNormalProfile(), false, true);
+            ResetToNormalProfile();
         }
 
         private void OnAboutClicked(object sender, EventArgs e)
         {
             CancelHotkeyRecording();
-            using (var aboutForm = new AboutForm())
+            using (var aboutForm = new AboutForm(localizationService))
             {
                 aboutForm.ShowDialog(this);
             }
@@ -1567,6 +1722,14 @@ namespace GammaPro.WinForms
                 return;
             }
 
+            var isNormalProfile = activeProfile.IsNormal();
+            var normalNameBlocked = isNormalProfile &&
+                !string.Equals(
+                    string.IsNullOrWhiteSpace(profileComboBox.Text) ? string.Empty : profileComboBox.Text.Trim(),
+                    Profile.DefaultProfileName,
+                    StringComparison.Ordinal);
+            var normalColorBlocked = isNormalProfile && !currentSettings.ToClamped().IsDefault();
+
             try
             {
                 string statusMessage;
@@ -1593,6 +1756,12 @@ namespace GammaPro.WinForms
                 pendingHotkeyDirty = false;
                 PopulateProfileSelector(activeProfile.Name);
                 RegisterSavedHotkeys(statusMessage);
+
+                if (normalNameBlocked || normalColorBlocked)
+                {
+                    profileComboBox.Text = Profile.DefaultProfileName;
+                    ShowNormalEditWarning();
+                }
             }
             catch (PortableConfigException ex)
             {
@@ -1601,6 +1770,15 @@ namespace GammaPro.WinForms
         }
 
         private bool ApplyProfile(Profile profile, bool discardUnsavedHotkey, bool updateSelector)
+        {
+            return ApplyProfile(profile, discardUnsavedHotkey, updateSelector, true);
+        }
+
+        private bool ApplyProfile(
+            Profile profile,
+            bool discardUnsavedHotkey,
+            bool updateSelector,
+            bool showUnsupportedRangeWarning)
         {
             if (profile == null)
             {
@@ -1617,7 +1795,8 @@ namespace GammaPro.WinForms
             var nextSettings = profile.ToSettings();
 
             string errorMessage;
-            if (!TryApplySettingsToSelectedMonitor(nextSettings, out errorMessage))
+            bool unsupportedRange;
+            if (!TryApplySettingsToSelectedMonitor(nextSettings, out errorMessage, out unsupportedRange))
             {
                 currentSettings = previousSettings;
                 activeProfile = previousProfile;
@@ -1628,7 +1807,7 @@ namespace GammaPro.WinForms
 
                 SyncControlsFromSettings();
                 UpdatePreview();
-                SetStatus("Apply failed: " + errorMessage, true, errorMessage);
+                HandleApplyFailure(errorMessage, unsupportedRange, showUnsupportedRangeWarning);
                 return false;
             }
 
@@ -1644,16 +1823,21 @@ namespace GammaPro.WinForms
             SyncControlsFromSettings();
             UpdatePreview();
             RebuildTrayMenu();
-            SetStatus("Applied to " + GetSelectedMonitorDisplayText() + ".");
+            SetStatus(GetAppliedStatus());
             return true;
         }
 
         private void ApplyProfileByName(string profileName, bool updateSelector)
         {
+            ApplyProfileByName(profileName, updateSelector, true);
+        }
+
+        private void ApplyProfileByName(string profileName, bool updateSelector, bool showUnsupportedRangeWarning)
+        {
             var profile = profileService.FindProfileByName(profileName);
             if (profile != null)
             {
-                ApplyProfile(profile, true, updateSelector);
+                ApplyProfile(profile, true, updateSelector, showUnsupportedRangeWarning);
             }
         }
 
@@ -1663,12 +1847,13 @@ namespace GammaPro.WinForms
             nextSettings = nextSettings.ToClamped();
 
             string errorMessage;
-            if (!TryApplySettingsToSelectedMonitor(nextSettings, out errorMessage))
+            bool unsupportedRange;
+            if (!TryApplySettingsToSelectedMonitor(nextSettings, out errorMessage, out unsupportedRange))
             {
                 currentSettings = previousSettings;
                 SyncControlsFromSettings();
                 UpdatePreview();
-                SetStatus("Apply failed: " + errorMessage, true, errorMessage);
+                HandleApplyFailure(errorMessage, unsupportedRange, true);
                 return false;
             }
 
@@ -1681,20 +1866,47 @@ namespace GammaPro.WinForms
 
         private bool TryApplySettingsToSelectedMonitor(GammaSettings settings, out string errorMessage)
         {
+            bool unsupportedRange;
+            return TryApplySettingsToSelectedMonitor(settings, out errorMessage, out unsupportedRange);
+        }
+
+        private bool TryApplySettingsToSelectedMonitor(
+            GammaSettings settings,
+            out string errorMessage,
+            out bool unsupportedRange)
+        {
+            unsupportedRange = false;
             var monitor = GetSelectedMonitor();
             if (monitor == null)
             {
-                errorMessage = "No monitor selected.";
+                errorMessage = localizationService.Text("NoMonitorSelected");
                 return false;
             }
 
             var ramp = GammaCalculator.CreateRamp(settings);
-            if (!gammaRampService.CaptureOriginalRampIfNeeded(monitor, out errorMessage))
+            return gammaRampService.TryApplyRamp(monitor, ramp, out errorMessage, out unsupportedRange);
+        }
+
+        private void HandleApplyFailure(string errorMessage, bool unsupportedRange, bool showUnsupportedRangeWarning)
+        {
+            if (unsupportedRange)
             {
-                return false;
+                if (showUnsupportedRangeWarning)
+                {
+                    ShowUnsupportedRangeWarning(errorMessage);
+                    return;
+                }
+
+                SetUnsupportedRangeStatus(errorMessage);
+                return;
             }
 
-            return gammaRampService.TryApplyRamp(monitor, ramp, out errorMessage);
+            SetStatus(localizationService.Text("ApplyFailed"), true, errorMessage);
+        }
+
+        private void SetUnsupportedRangeStatus(string rawError)
+        {
+            SetStatus(localizationService.Text("UnsupportedRangeMessage"), true, rawError);
         }
 
         private void CommitRecordedHotkey(HotkeyBinding hotkey)
@@ -1731,7 +1943,7 @@ namespace GammaPro.WinForms
             pendingHotkey = hotkey == null ? null : hotkey.Clone();
             pendingHotkeyDirty = !HotkeyBinding.AreEquivalent(activeProfile.Hotkey, pendingHotkey);
             EndHotkeyRecording();
-            SetStatus(hotkey == null ? "Hotkey cleared." : "Hotkey recorded.");
+            SetStatus(hotkey == null ? localizationService.Text("HotkeyCleared") : localizationService.Text("HotkeyRecorded"));
         }
 
         private void CancelHotkeyRecording()
@@ -1789,6 +2001,12 @@ namespace GammaPro.WinForms
                 return true;
             }
 
+            if (HotkeyBinding.IsReservedAppShortcut(hotkey))
+            {
+                errorMessage = HotkeyBinding.ReservedAppShortcutErrorMessage;
+                return false;
+            }
+
             foreach (var profile in profileService.ListProfiles())
             {
                 if (profile == null || profile.Hotkey == null)
@@ -1804,7 +2022,7 @@ namespace GammaPro.WinForms
 
                 if (HotkeyBinding.AreEquivalent(profile.Hotkey, hotkey))
                 {
-                    errorMessage = "Hotkey is already assigned to another Gamma Pro profile.";
+                    errorMessage = localizationService.Text("HotkeyDuplicateProfile");
                     return false;
                 }
             }
@@ -1816,13 +2034,17 @@ namespace GammaPro.WinForms
         {
             IList<string> warnings;
             hotkeyManager.RegisterSavedHotkeys(profileService.ListProfiles(), out warnings);
+            var localizedPrefix = localizationService.LocalizeKnownMessage(statusPrefix);
             if (warnings.Count > 0)
             {
-                SetStatus(CombineStatus(statusPrefix, warnings[0]), true, warnings[0]);
+                SetStatus(
+                    CombineStatus(localizedPrefix, localizationService.LocalizeKnownMessage(warnings[0])),
+                    true,
+                    warnings[0]);
                 return;
             }
 
-            SetStatus(string.IsNullOrWhiteSpace(statusPrefix) ? localizationService.Text("Ready") : statusPrefix);
+            SetStatus(string.IsNullOrWhiteSpace(localizedPrefix) ? localizationService.Text("Ready") : localizedPrefix);
         }
 
         private void RebuildTrayMenu()
@@ -1911,6 +2133,84 @@ namespace GammaPro.WinForms
             Hide();
         }
 
+        private void ResetToNormalProfile()
+        {
+            CancelHotkeyRecording();
+            ApplyProfile(profileService.GetNormalProfile(), false, true);
+        }
+
+        private void ApplyShortcutToolTips()
+        {
+            toolTip.SetToolTip(saveButton, SaveShortcutText);
+            toolTip.SetToolTip(saveAsButton, NewShortcutText);
+            toolTip.SetToolTip(deleteButton, DeleteShortcutText);
+            toolTip.SetToolTip(resetButton, ResetShortcutText);
+            toolTip.SetToolTip(hideButton, HideShortcutText);
+            toolTip.SetToolTip(exitButton, ExitShortcutText);
+        }
+
+        private void ConfigureDisabledDeleteShortcutToolTip(Control host)
+        {
+            var isShowing = false;
+            host.MouseMove += delegate(object sender, MouseEventArgs e)
+            {
+                if (deleteButton != null
+                    && !deleteButton.Enabled
+                    && deleteButton.Bounds.Contains(e.Location))
+                {
+                    if (!isShowing)
+                    {
+                        toolTip.Show(DeleteShortcutText, host, e.X + 12, e.Y + 18);
+                        isShowing = true;
+                    }
+
+                    return;
+                }
+
+                if (isShowing)
+                {
+                    toolTip.Hide(host);
+                    isShowing = false;
+                }
+            };
+
+            host.MouseLeave += delegate
+            {
+                if (isShowing)
+                {
+                    toolTip.Hide(host);
+                    isShowing = false;
+                }
+            };
+        }
+
+        private void CloseNonMainWindowsIfNeeded(Form focusedForm)
+        {
+            if (focusedForm == null || focusedForm == this)
+            {
+                return;
+            }
+
+            CloseNonMainWindows();
+        }
+
+        private void CloseNonMainWindows()
+        {
+            var forms = new List<Form>();
+            foreach (Form form in Application.OpenForms)
+            {
+                if (form != null && form != this && !form.IsDisposed)
+                {
+                    forms.Add(form);
+                }
+            }
+
+            for (var index = 0; index < forms.Count; index++)
+            {
+                forms[index].Close();
+            }
+        }
+
         private void ExitApplication()
         {
             if (isExiting)
@@ -1952,6 +2252,11 @@ namespace GammaPro.WinForms
             return localizationService.Text("Monitor");
         }
 
+        private string GetAppliedStatus()
+        {
+            return localizationService.Format("AppliedTo", GetSelectedMonitorDisplayText());
+        }
+
         private void SelectMonitor(MonitorInfo monitor)
         {
             isUpdatingControls = true;
@@ -1983,7 +2288,11 @@ namespace GammaPro.WinForms
         {
             if (string.IsNullOrWhiteSpace(message))
             {
-                message = "Invalid input.";
+                message = localizationService.Text("InvalidInputFallback");
+            }
+            else
+            {
+                message = localizationService.LocalizeKnownMessage(message);
             }
 
             MessageBox.Show(this, message, localizationService.Text("InvalidInputTitle"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -1994,15 +2303,52 @@ namespace GammaPro.WinForms
         {
             if (string.IsNullOrWhiteSpace(message))
             {
-                message = "Invalid hotkey.";
+                message = localizationService.Text("InvalidHotkeyFallback");
+            }
+            else
+            {
+                message = localizationService.LocalizeKnownMessage(message);
             }
 
             MessageBox.Show(this, message, localizationService.Text("HotkeyErrorTitle"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
             SetStatus(message, true, message);
         }
 
+        private void ShowNormalEditWarning()
+        {
+            var message = localizationService.Text("NormalEditBlockedMessage");
+            MessageBox.Show(
+                this,
+                message,
+                localizationService.Text("NormalEditBlockedTitle"),
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+            SetStatus(message, true, message);
+        }
+
+        private void ShowUnsupportedRangeWarning(string rawError)
+        {
+            var message = localizationService.Text("UnsupportedRangeMessage");
+            MessageBox.Show(
+                this,
+                message,
+                localizationService.Text("UnsupportedRangeTitle"),
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+            SetStatus(message, true, rawError);
+        }
+
         private void ShowFatalConfigError(string message)
         {
+            var rawMessage = message;
+            message = localizationService.LocalizeKnownMessage(message);
+            if (string.IsNullOrWhiteSpace(message)
+                || (localizationService.Language != AppConfig.LanguageEnglish
+                    && string.Equals(message, rawMessage, StringComparison.Ordinal)))
+            {
+                message = localizationService.Text("ConfigErrorMessage");
+            }
+
             MessageBox.Show(this, message, localizationService.Text("ConfigErrorTitle"), MessageBoxButtons.OK, MessageBoxIcon.Error);
             isExiting = true;
             Close();
@@ -2028,9 +2374,6 @@ namespace GammaPro.WinForms
             statusLabel.Text = message;
             statusPanel.BackColor = isError ? StatusErrorColor : StatusOkColor;
             latestRawError = string.IsNullOrWhiteSpace(rawError) ? message : rawError;
-#if DEBUG
-            debugButton.Enabled = isError && !string.IsNullOrWhiteSpace(latestRawError);
-#endif
         }
 
         private static string CombineStatus(string first, string second)
@@ -2073,6 +2416,49 @@ namespace GammaPro.WinForms
                 || key == Keys.RWin;
         }
 
+        private sealed class AppFooterShortcutMessageFilter : IMessageFilter
+        {
+            private const int WmKeyDown = 0x0100;
+            private readonly MainForm owner;
+
+            public AppFooterShortcutMessageFilter(MainForm owner)
+            {
+                this.owner = owner;
+            }
+
+            public bool PreFilterMessage(ref Message m)
+            {
+                if (owner == null || owner.IsDisposed || m.Msg != WmKeyDown)
+                {
+                    return false;
+                }
+
+                var focusedForm = GetFocusedGammaProForm(m.HWnd);
+                if (focusedForm == null)
+                {
+                    return false;
+                }
+
+                var keyData = ((Keys)(int)m.WParam & Keys.KeyCode) | Control.ModifierKeys;
+                return owner.TryHandleAppFooterShortcut(keyData, focusedForm);
+            }
+
+            private static Form GetFocusedGammaProForm(IntPtr handle)
+            {
+                var control = Control.FromHandle(handle);
+                if (control != null)
+                {
+                    var form = control.FindForm();
+                    if (form != null)
+                    {
+                        return form;
+                    }
+                }
+
+                return Form.ActiveForm;
+            }
+        }
+
         private enum AdjustmentKind
         {
             Gamma,
@@ -2083,18 +2469,20 @@ namespace GammaPro.WinForms
         private sealed class MonitorListItem
         {
             private readonly string displayWord;
+            private readonly string unknownMonitorText;
 
-            public MonitorListItem(MonitorInfo monitor, string displayWord)
+            public MonitorListItem(MonitorInfo monitor, string displayWord, string unknownMonitorText)
             {
                 Monitor = monitor;
-                this.displayWord = string.IsNullOrWhiteSpace(displayWord) ? "Display" : displayWord;
+                this.displayWord = displayWord ?? string.Empty;
+                this.unknownMonitorText = unknownMonitorText ?? string.Empty;
             }
 
             public MonitorInfo Monitor { get; private set; }
 
             public override string ToString()
             {
-                var name = string.IsNullOrWhiteSpace(Monitor.FriendlyName) ? "Unknown monitor" : Monitor.FriendlyName;
+                var name = string.IsNullOrWhiteSpace(Monitor.FriendlyName) ? unknownMonitorText : Monitor.FriendlyName;
                 return string.Format("{0} {1}: {2}", displayWord, Monitor.DisplayNumber, name);
             }
         }

@@ -7,9 +7,10 @@ namespace GammaPro.WinForms.Services
     internal sealed class ProfileService
     {
         private readonly PortableConfigService configService;
+        private readonly LocalizationService localizationService;
         private AppConfig config;
 
-        public ProfileService(PortableConfigService configService, AppConfig config)
+        public ProfileService(PortableConfigService configService, AppConfig config, LocalizationService localizationService)
         {
             if (configService == null)
             {
@@ -17,6 +18,7 @@ namespace GammaPro.WinForms.Services
             }
 
             this.configService = configService;
+            this.localizationService = localizationService ?? new LocalizationService(AppConfig.LanguageEnglish);
             this.config = config ?? AppConfig.CreateDefault();
         }
 
@@ -56,24 +58,32 @@ namespace GammaPro.WinForms.Services
             statusMessage = string.Empty;
             if (activeProfile == null)
             {
-                statusMessage = "No profile is selected.";
-                return null;
-            }
-
-            string normalizedName;
-            if (!Profile.IsValidName(requestedName, out normalizedName, out statusMessage))
-            {
+                statusMessage = localizationService.Text("NoProfileSelected");
                 return null;
             }
 
             var isNormalProfile = activeProfile.IsNormal();
             if (isNormalProfile)
             {
-                if (!string.Equals(requestedName, Profile.DefaultProfileName, StringComparison.Ordinal))
+                HotkeyBinding normalHotkey;
+                if (!ValidateHotkey(activeProfile.Name, hotkey, out normalHotkey, out statusMessage))
                 {
-                    statusMessage = "Normal cannot be renamed.";
                     return null;
                 }
+
+                activeProfile.Name = Profile.DefaultProfileName;
+                activeProfile.ApplySettings(GammaSettings.CreateDefault());
+                activeProfile.Hotkey = normalHotkey;
+                configService.Save(config);
+                statusMessage = localizationService.Text("SavedNormalHotkey");
+                return activeProfile;
+            }
+
+            string normalizedName;
+            if (!Profile.IsValidName(requestedName, out normalizedName, out statusMessage))
+            {
+                statusMessage = localizationService.LocalizeKnownMessage(statusMessage);
+                return null;
             }
 
             if (!ValidateUniqueName(activeProfile.Name, normalizedName, out statusMessage))
@@ -91,7 +101,7 @@ namespace GammaPro.WinForms.Services
             activeProfile.ApplySettings(isNormalProfile ? GammaSettings.CreateDefault() : settings);
             activeProfile.Hotkey = normalizedHotkey;
             configService.Save(config);
-            statusMessage = "Saved profile \"" + activeProfile.Name + "\".";
+            statusMessage = localizationService.Format("SavedProfile", activeProfile.Name);
             return activeProfile;
         }
 
@@ -103,7 +113,7 @@ namespace GammaPro.WinForms.Services
             var profile = Profile.Create(name, settings, null);
             config.Profiles.Add(profile);
             configService.Save(config);
-            statusMessage = "Created profile \"" + profile.Name + "\".";
+            statusMessage = localizationService.Format("CreatedProfile", profile.Name);
             return profile;
         }
 
@@ -112,26 +122,26 @@ namespace GammaPro.WinForms.Services
             statusMessage = string.Empty;
             if (profile == null)
             {
-                statusMessage = "No profile is selected.";
+                statusMessage = localizationService.Text("NoProfileSelected");
                 return false;
             }
 
             if (profile.IsNormal())
             {
-                statusMessage = "Normal cannot be deleted.";
+                statusMessage = localizationService.Text("NormalCannotBeDeleted");
                 return false;
             }
 
             var existing = FindProfileByName(profile.Name);
             if (existing == null)
             {
-                statusMessage = "Selected profile no longer exists.";
+                statusMessage = localizationService.Text("SelectedProfileMissing");
                 return false;
             }
 
             config.Profiles.Remove(existing);
             configService.Save(config);
-            statusMessage = "Deleted profile \"" + profile.Name + "\".";
+            statusMessage = localizationService.Format("DeletedProfile", profile.Name);
             return true;
         }
 
@@ -151,7 +161,7 @@ namespace GammaPro.WinForms.Services
 
                 if (string.Equals(profile.Name, requestedName, StringComparison.OrdinalIgnoreCase))
                 {
-                    statusMessage = "Profile names must be unique.";
+                    statusMessage = localizationService.Text("ProfileNamesMustBeUnique");
                     return false;
                 }
             }
@@ -174,8 +184,15 @@ namespace GammaPro.WinForms.Services
                 return true;
             }
 
+            if (HotkeyBinding.IsReservedAppShortcut(hotkey))
+            {
+                statusMessage = localizationService.Text("ReservedAppShortcutHotkey");
+                return false;
+            }
+
             if (!HotkeyBinding.TryNormalize(hotkey, out normalizedHotkey, out statusMessage))
             {
+                statusMessage = localizationService.LocalizeKnownMessage(statusMessage);
                 return false;
             }
 
@@ -194,7 +211,7 @@ namespace GammaPro.WinForms.Services
 
                 if (HotkeyBinding.AreEquivalent(profile.Hotkey, normalizedHotkey))
                 {
-                    statusMessage = "Hotkey is already assigned to another Gamma Pro profile.";
+                    statusMessage = localizationService.Text("HotkeyDuplicateProfile");
                     return false;
                 }
             }
@@ -215,10 +232,12 @@ namespace GammaPro.WinForms.Services
 
             for (var index = 1; ; index++)
             {
-                var candidate = index == 1 ? "New Profile" : "New Profile " + index;
+                var candidate = index == 1
+                    ? localizationService.Text("NewProfileName")
+                    : localizationService.Format("NewProfileNameWithIndex", index);
                 if (System.Text.Encoding.UTF8.GetByteCount(candidate) > Profile.MaximumNameUtf8Bytes)
                 {
-                    candidate = "New " + index;
+                    candidate = localizationService.Format("NewShortProfileNameWithIndex", index);
                 }
 
                 if (!existingNames.Contains(candidate))

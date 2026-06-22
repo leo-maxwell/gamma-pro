@@ -2,6 +2,8 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
+using GammaPro.WinForms.Models;
+using GammaPro.WinForms.Services;
 
 namespace GammaPro.WinForms
 {
@@ -10,12 +12,13 @@ namespace GammaPro.WinForms
         private Icon windowIcon;
         private Icon titleIcon;
 
-        public AboutForm()
+        public AboutForm(LocalizationService localizationService)
         {
+            localizationService = localizationService ?? new LocalizationService(AppConfig.LanguageEnglish);
             windowIcon = AppIcons.CreateAppIcon();
             titleIcon = AppIcons.CreateAppTitleIcon();
 
-            Text = "About Gamma Pro";
+            Text = localizationService.Format("AboutTitle", localizationService.Text("AppTitle"));
             Icon = windowIcon;
             AppIcons.ApplyWindowIcons(this, windowIcon, titleIcon);
             AutoScaleDimensions = new SizeF(96F, 96F);
@@ -25,7 +28,7 @@ namespace GammaPro.WinForms
             MaximizeBox = false;
             MinimizeBox = false;
             ShowInTaskbar = false;
-            ClientSize = new Size(360, 150);
+            ClientSize = new Size(720, 240);
 
             var table = new TableLayoutPanel
             {
@@ -39,14 +42,15 @@ namespace GammaPro.WinForms
             table.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
             table.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
-            table.Controls.Add(CreateLabel("By: Leo Maxwell"), 0, 0);
-            table.Controls.Add(CreateLabel("Under GPL v3"), 0, 1);
+            table.Controls.Add(CreateLabel(localizationService.Format("AboutBy", "Leo Maxwell")), 0, 0);
+            table.Controls.Add(CreateLabel(localizationService.Text("AboutLicense")), 0, 1);
+            table.Controls.Add(CreateLabel(localizationService.Format("AboutThanks", "Nyaacinth")), 0, 2);
 
             var sourceLink = new LinkLabel
             {
                 AutoSize = false,
                 Dock = DockStyle.Fill,
-                Text = "Source: https://github.com/leo-maxwell/gamma-pro",
+                Text = localizationService.Format("AboutSource", "https://github.com/leo-maxwell/gamma-pro"),
                 TextAlign = ContentAlignment.MiddleLeft
             };
             sourceLink.LinkClicked += delegate
@@ -59,7 +63,7 @@ namespace GammaPro.WinForms
                 {
                 }
             };
-            table.Controls.Add(sourceLink, 0, 2);
+            table.Controls.Add(sourceLink, 0, 3);
 
             Controls.Add(table);
         }

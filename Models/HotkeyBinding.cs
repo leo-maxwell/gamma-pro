@@ -9,6 +9,17 @@ namespace GammaPro.WinForms.Models
     internal sealed class HotkeyBinding
     {
         private static readonly string[] ModifierOrder = { "Ctrl", "Alt", "Shift", "Win" };
+        private static readonly HashSet<string> ReservedAppShortcutSignatures = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "Ctrl+S",
+            "Ctrl+N",
+            "Ctrl+Q",
+            "Ctrl+Z",
+            "Ctrl+H",
+            "Ctrl+OEMCOMMA"
+        };
+
+        public const string ReservedAppShortcutErrorMessage = "ReservedAppShortcutHotkey";
 
         public HotkeyBinding()
         {
@@ -51,7 +62,7 @@ namespace GammaPro.WinForms.Models
                 return string.Empty;
             }
 
-            return string.Join("+", normalized.Modifiers.ToArray()) + "+" + normalized.Key.ToUpperInvariant();
+            return BuildSignature(normalized.Modifiers, normalized.Key);
         }
 
         public uint GetNativeModifiers()
@@ -139,6 +150,31 @@ namespace GammaPro.WinForms.Models
             return string.Equals(normalizedFirst.GetSignature(), normalizedSecond.GetSignature(), StringComparison.OrdinalIgnoreCase);
         }
 
+        public static bool IsReservedAppShortcut(HotkeyBinding binding)
+        {
+            if (binding == null)
+            {
+                return false;
+            }
+
+            Keys key;
+            if (string.IsNullOrWhiteSpace(binding.Key) || !TryParseKey(binding.Key.Trim(), out key))
+            {
+                return false;
+            }
+
+            key &= Keys.KeyCode;
+
+            string errorMessage;
+            var modifiers = NormalizeModifiers(binding.Modifiers, out errorMessage);
+            if (modifiers == null)
+            {
+                return false;
+            }
+
+            return ReservedAppShortcutSignatures.Contains(BuildSignature(modifiers, key.ToString()));
+        }
+
         public static bool TryNormalize(HotkeyBinding binding, out HotkeyBinding normalized, out string errorMessage)
         {
             normalized = null;
@@ -152,14 +188,20 @@ namespace GammaPro.WinForms.Models
             Keys key;
             if (string.IsNullOrWhiteSpace(binding.Key) || !TryParseKey(binding.Key.Trim(), out key))
             {
-                errorMessage = "Hotkey key must be a Windows virtual-key name.";
+                errorMessage = "HotkeyKeyInvalid";
                 return false;
             }
 
             key &= Keys.KeyCode;
             if (IsModifierOnlyKey(key))
             {
-                errorMessage = "Hotkey must include one non-modifier key.";
+                errorMessage = "HotkeyNeedsNonModifier";
+                return false;
+            }
+
+            if (key == Keys.Escape)
+            {
+                errorMessage = "HotkeyEscReserved";
                 return false;
             }
 
@@ -169,15 +211,15 @@ namespace GammaPro.WinForms.Models
                 return false;
             }
 
-            if (modifiers.Count == 0 && !IsFunctionKey(key))
+            if (modifiers.Count == 0 && !IsAllowedWithoutModifiers(key))
             {
-                errorMessage = "Hotkeys without modifiers are allowed only for F1 through F24.";
+                errorMessage = "HotkeyRequiresModifierRule";
                 return false;
             }
 
             if (IsCommonEditingShortcut(modifiers, key))
             {
-                errorMessage = "Common editing shortcuts cannot be assigned as profile hotkeys.";
+                errorMessage = "CommonEditingShortcutHotkey";
                 return false;
             }
 
@@ -212,7 +254,7 @@ namespace GammaPro.WinForms.Models
                     var normalized = NormalizeModifier(modifier.Trim());
                     if (normalized == null)
                     {
-                        errorMessage = "Hotkey modifier must be Ctrl, Alt, Shift, or Win.";
+                        errorMessage = "HotkeyModifierInvalid";
                         return null;
                     }
 
@@ -250,6 +292,13 @@ namespace GammaPro.WinForms.Models
             return Enum.TryParse(value, true, out key);
         }
 
+        private static string BuildSignature(IList<string> modifiers, string key)
+        {
+            return string.Join("+", modifiers == null ? new string[0] : new List<string>(modifiers).ToArray())
+                + "+"
+                + (key == null ? string.Empty : key.ToUpperInvariant());
+        }
+
         private static bool IsModifierOnlyKey(Keys key)
         {
             return key == Keys.Control
@@ -268,14 +317,33 @@ namespace GammaPro.WinForms.Models
                 || key == Keys.RWin;
         }
 
-        private static bool IsFunctionKey(Keys key)
+        private static bool IsAllowedWithoutModifiers(Keys key)
         {
-            return key >= Keys.F1 && key <= Keys.F24;
+            return (key >= Keys.F1 && key <= Keys.F24)
+                || key == Keys.MediaNextTrack
+                || key == Keys.MediaPreviousTrack
+                || key == Keys.MediaPlayPause
+                || key == Keys.MediaStop
+                || key == Keys.VolumeDown
+                || key == Keys.VolumeMute
+                || key == Keys.VolumeUp
+                || key == Keys.BrowserBack
+                || key == Keys.BrowserFavorites
+                || key == Keys.BrowserForward
+                || key == Keys.BrowserHome
+                || key == Keys.BrowserRefresh
+                || key == Keys.BrowserSearch
+                || key == Keys.BrowserStop
+                || key == Keys.LaunchApplication1
+                || key == Keys.LaunchApplication2
+                || key == Keys.LaunchMail
+                || key == Keys.SelectMedia
+                || key == Keys.Pause;
         }
 
         private static bool IsCommonEditingShortcut(IList<string> modifiers, Keys key)
         {
-            if (!modifiers.Contains("Ctrl") || modifiers.Contains("Alt") || modifiers.Contains("Win"))
+            if (modifiers.Count != 1 || !modifiers.Contains("Ctrl"))
             {
                 return false;
             }

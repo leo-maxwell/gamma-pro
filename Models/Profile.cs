@@ -106,13 +106,13 @@ namespace GammaPro.WinForms.Models
             normalizedName = string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
             if (normalizedName.Length == 0)
             {
-                errorMessage = "Profile name cannot be empty.";
+                errorMessage = "ProfileNameEmpty";
                 return false;
             }
 
             if (Encoding.UTF8.GetByteCount(normalizedName) > MaximumNameUtf8Bytes)
             {
-                errorMessage = "Profile name must not exceed 32 UTF-8 bytes.";
+                errorMessage = "ProfileNameTooLong";
                 return false;
             }
 
