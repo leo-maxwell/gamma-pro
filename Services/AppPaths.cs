@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 
-namespace GammaPro.WinForms.Services
+namespace Gamma_Pro.WinForms.Services
 {
     internal static class AppPaths
     {

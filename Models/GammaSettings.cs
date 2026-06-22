@@ -1,4 +1,4 @@
-namespace GammaPro.WinForms.Models
+namespace Gamma_Pro.WinForms.Models
 {
     internal sealed class GammaSettings
     {

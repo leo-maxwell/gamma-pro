@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.Serialization;
 using System.Windows.Forms;
 
-namespace GammaPro.WinForms.Models
+namespace Gamma_Pro.WinForms.Models
 {
     [DataContract]
     internal sealed class HotkeyBinding

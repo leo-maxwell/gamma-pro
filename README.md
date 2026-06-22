@@ -17,7 +17,7 @@ The app uses the classic Windows GDI gamma ramp APIs, `GetDeviceGammaRamp` and `
 
 ## Usage
 
-Run `GammaPro.exe` from a writable folder. Gamma Pro creates or updates `Gamma Pro.json` in the same folder.
+Run `Gamma Pro x86_64.exe` or `Gamma Pro ARM64.exe` from a writable folder. Gamma Pro creates or updates `Gamma Pro.json` in the same folder.
 
 Use `Normal` for default settings. Custom changes apply immediately to the selected monitor, but profile changes are saved only when you click Save or Save as. The `Normal` profile cannot be renamed or deleted.
 
@@ -35,8 +35,8 @@ This repository includes a manual compile workflow:
 
 The workflow builds:
 
-- `GammaPro-win-x64`
-- `GammaPro-win-arm64`
+- `Gamma Pro x86_64`
+- `Gamma Pro ARM64`
 
 It does not create a GitHub release. Releases are intended to be made manually.
 
@@ -51,13 +51,13 @@ Requirements:
 Build x64:
 
 ```powershell
-msbuild .\GammaPro.WinForms.csproj /restore /t:Rebuild /p:Configuration=Release /p:Platform=x64
+msbuild ".\Gamma Pro.csproj" /restore /t:Rebuild /p:Configuration=Release /p:Platform=x64
 ```
 
 Build ARM64:
 
 ```powershell
-msbuild .\GammaPro.WinForms.csproj /restore /t:Rebuild /p:Configuration=Release /p:Platform=ARM64 /p:PlatformTarget=ARM64 /p:OutputPath=bin\ARM64\Release\
+msbuild ".\Gamma Pro.csproj" /restore /t:Rebuild /p:Configuration=Release /p:Platform=ARM64
 ```
 
 ## Notes

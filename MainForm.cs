@@ -5,11 +5,11 @@ using System.Globalization;
 using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
-using GammaPro.WinForms.Controls;
-using GammaPro.WinForms.Models;
-using GammaPro.WinForms.Services;
+using Gamma_Pro.WinForms.Controls;
+using Gamma_Pro.WinForms.Models;
+using Gamma_Pro.WinForms.Services;
 
-namespace GammaPro.WinForms
+namespace Gamma_Pro.WinForms
 {
     internal sealed class MainForm : Form
     {
@@ -2433,7 +2433,7 @@ namespace GammaPro.WinForms
                     return false;
                 }
 
-                var focusedForm = GetFocusedGammaProForm(m.HWnd);
+                var focusedForm = GetFocusedGamma_ProForm(m.HWnd);
                 if (focusedForm == null)
                 {
                     return false;
@@ -2443,7 +2443,7 @@ namespace GammaPro.WinForms
                 return owner.TryHandleAppFooterShortcut(keyData, focusedForm);
             }
 
-            private static Form GetFocusedGammaProForm(IntPtr handle)
+            private static Form GetFocusedGamma_ProForm(IntPtr handle)
             {
                 var control = Control.FromHandle(handle);
                 if (control != null)

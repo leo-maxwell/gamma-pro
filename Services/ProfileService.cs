@@ -1,8 +1,8 @@
 using System;
 using System.Collections.Generic;
-using GammaPro.WinForms.Models;
+using Gamma_Pro.WinForms.Models;
 
-namespace GammaPro.WinForms.Services
+namespace Gamma_Pro.WinForms.Services
 {
     internal sealed class ProfileService
     {

@@ -2,7 +2,7 @@ using System;
 using System.Drawing;
 using System.Windows.Forms;
 
-namespace GammaPro.WinForms
+namespace Gamma_Pro.WinForms
 {
     internal static class DpiHelper
     {

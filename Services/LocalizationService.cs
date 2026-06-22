@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using GammaPro.WinForms.Models;
+using Gamma_Pro.WinForms.Models;
 
-namespace GammaPro.WinForms.Services
+namespace Gamma_Pro.WinForms.Services
 {
     internal sealed class LocalizationService
     {

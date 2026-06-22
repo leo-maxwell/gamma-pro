@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
-using GammaPro.WinForms.Models;
-using GammaPro.WinForms.Native;
+using Gamma_Pro.WinForms.Models;
+using Gamma_Pro.WinForms.Native;
 
-namespace GammaPro.WinForms.Services
+namespace Gamma_Pro.WinForms.Services
 {
     internal sealed class GammaRampService
     {

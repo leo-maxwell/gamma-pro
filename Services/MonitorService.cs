@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
-using GammaPro.WinForms.Models;
-using GammaPro.WinForms.Native;
+using Gamma_Pro.WinForms.Models;
+using Gamma_Pro.WinForms.Native;
 using Microsoft.Win32;
 
-namespace GammaPro.WinForms.Services
+namespace Gamma_Pro.WinForms.Services
 {
     internal sealed class MonitorService
     {

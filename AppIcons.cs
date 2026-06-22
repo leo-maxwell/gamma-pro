@@ -6,9 +6,9 @@ using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
-using GammaPro.WinForms.Native;
+using Gamma_Pro.WinForms.Native;
 
-namespace GammaPro.WinForms
+namespace Gamma_Pro.WinForms
 {
     internal static class AppIcons
     {
@@ -17,8 +17,8 @@ namespace GammaPro.WinForms
         private const int SmCyIcon = 12;
         private const int SmCxSmallIcon = 49;
         private const int SmCySmallIcon = 50;
-        private const string AppIconResourceName = "GammaPro.WinForms.Resources.AppIcon.ico";
-        private const string TrayIconResourceName = "GammaPro.WinForms.Resources.TrayIcon.ico";
+        private const string AppIconResourceName = "Gamma_Pro.WinForms.Resources.AppIcon.ico";
+        private const string TrayIconResourceName = "Gamma_Pro.WinForms.Resources.TrayIcon.ico";
         private const uint IconResourceVersion = 0x00030000;
         private static readonly IntPtr IconSmall = IntPtr.Zero;
         private static readonly IntPtr IconBig = new IntPtr(1);

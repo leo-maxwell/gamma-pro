@@ -2,10 +2,10 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using GammaPro.WinForms.Models;
-using GammaPro.WinForms.Services;
+using Gamma_Pro.WinForms.Models;
+using Gamma_Pro.WinForms.Services;
 
-namespace GammaPro.WinForms.Controls
+namespace Gamma_Pro.WinForms.Controls
 {
     internal sealed class LutPreviewControl : Control
     {

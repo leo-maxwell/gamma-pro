@@ -1,5 +1,5 @@
-using GammaPro.WinForms.Services;
-using GammaPro.WinForms.Models;
+using Gamma_Pro.WinForms.Services;
+using Gamma_Pro.WinForms.Models;
 using System;
 using System.Collections.Specialized;
 using System.Configuration;
@@ -7,12 +7,12 @@ using System.Diagnostics;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace GammaPro.WinForms
+namespace Gamma_Pro.WinForms
 {
     internal static class Program
     {
-        private const string SingleInstanceMutexName = "Local\\GammaPro.WinForms.SingleInstance";
-        private const string SingleInstanceEventName = "Local\\GammaPro.WinForms.Activate";
+        private const string SingleInstanceMutexName = "Local\\Gamma_Pro.WinForms.SingleInstance";
+        private const string SingleInstanceEventName = "Local\\Gamma_Pro.WinForms.Activate";
 
         [STAThread]
         private static void Main()

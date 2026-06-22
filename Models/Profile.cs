@@ -2,7 +2,7 @@ using System;
 using System.Runtime.Serialization;
 using System.Text;
 
-namespace GammaPro.WinForms.Models
+namespace Gamma_Pro.WinForms.Models
 {
     [DataContract]
     internal sealed class Profile

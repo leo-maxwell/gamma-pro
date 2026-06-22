@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace GammaPro.WinForms.Native
+namespace Gamma_Pro.WinForms.Native
 {
     internal static class NativeMethods
     {

@@ -2,10 +2,10 @@ using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Windows.Forms;
-using GammaPro.WinForms.Models;
-using GammaPro.WinForms.Services;
+using Gamma_Pro.WinForms.Models;
+using Gamma_Pro.WinForms.Services;
 
-namespace GammaPro.WinForms
+namespace Gamma_Pro.WinForms
 {
     internal sealed class AboutForm : Form
     {

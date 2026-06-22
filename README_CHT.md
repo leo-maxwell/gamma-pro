@@ -17,7 +17,7 @@ Gamma Pro 是一個輕量、可攜的 Windows 桌面顯示伽瑪調整工具。�
 
 ## 使用
 
-從可寫入的資料夾執行 `GammaPro.exe`。Gamma Pro 會在同一目錄建立或更新 `Gamma Pro.json`。
+從可寫入的資料夾執行 `Gamma Pro x86_64.exe` 或 `Gamma Pro ARM64.exe`。Gamma Pro 會在同一目錄建立或更新 `Gamma Pro.json`。
 
 `Normal` 是預設設定檔。自訂調整會立即套用到選定的顯示器，但只有按下儲存或另存新檔後才會寫入設定檔。`Normal` 設定檔不能重新命名或刪除。
 
@@ -35,8 +35,8 @@ Gamma Pro 是一個輕量、可攜的 Windows 桌面顯示伽瑪調整工具。�
 
 工作流程會建置：
 
-- `GammaPro-win-x64`
-- `GammaPro-win-arm64`
+- `Gamma Pro x86_64`
+- `Gamma Pro ARM64`
 
 它不會自動建立 GitHub Release。Release 預期由維護者手動發布。
 
@@ -51,13 +51,13 @@ Gamma Pro 是一個輕量、可攜的 Windows 桌面顯示伽瑪調整工具。�
 建置 x64：
 
 ```powershell
-msbuild .\GammaPro.WinForms.csproj /restore /t:Rebuild /p:Configuration=Release /p:Platform=x64
+msbuild ".\Gamma Pro.csproj" /restore /t:Rebuild /p:Configuration=Release /p:Platform=x64
 ```
 
 建置 ARM64：
 
 ```powershell
-msbuild .\GammaPro.WinForms.csproj /restore /t:Rebuild /p:Configuration=Release /p:Platform=ARM64 /p:PlatformTarget=ARM64 /p:OutputPath=bin\ARM64\Release\
+msbuild ".\Gamma Pro.csproj" /restore /t:Rebuild /p:Configuration=Release /p:Platform=ARM64
 ```
 
 ## 說明

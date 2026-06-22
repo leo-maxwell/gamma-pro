@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.Serialization;
 
-namespace GammaPro.WinForms.Models
+namespace Gamma_Pro.WinForms.Models
 {
     [DataContract]
     internal sealed class AppConfig

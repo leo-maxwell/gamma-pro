@@ -5,9 +5,9 @@ using System.Runtime.Serialization;
 using System.Runtime.Serialization.Json;
 using System.Text;
 using System.Xml;
-using GammaPro.WinForms.Models;
+using Gamma_Pro.WinForms.Models;
 
-namespace GammaPro.WinForms.Services
+namespace Gamma_Pro.WinForms.Services
 {
     internal sealed class PortableConfigException : Exception
     {
