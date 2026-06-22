@@ -80,6 +80,11 @@ namespace GammaPro.WinForms.Native
             IntPtr wParam,
             IntPtr lParam);
 
+        [DllImport("user32.dll", SetLastError = true)]
+        internal static extern int GetSystemMetricsForDpi(
+            int nIndex,
+            uint dpi);
+
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         internal struct DisplayDevice
         {

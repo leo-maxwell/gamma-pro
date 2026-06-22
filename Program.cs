@@ -2,6 +2,7 @@ using GammaPro.WinForms.Services;
 using System;
 using System.Collections.Specialized;
 using System.Configuration;
+using System.Diagnostics;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -26,6 +27,7 @@ namespace GammaPro.WinForms
 
                 using (var activationEvent = new EventWaitHandle(false, EventResetMode.AutoReset, SingleInstanceEventName))
                 {
+                    ConfigureHighDpi();
                     Application.EnableVisualStyles();
                     Application.SetCompatibleTextRenderingDefault(false);
 
@@ -46,6 +48,36 @@ namespace GammaPro.WinForms
                     }
                 }
             }
+        }
+
+        private static void ConfigureHighDpi()
+        {
+            try
+            {
+                var section = ConfigurationManager.GetSection("System.Windows.Forms.ApplicationConfigurationSection") as NameValueCollection;
+                if (section != null)
+                {
+                    section["DpiAwareness"] = "PerMonitorV2";
+                }
+                else
+                {
+                    WriteDebugMessage("Windows Forms application configuration section was not available.");
+                }
+            }
+            catch (ConfigurationException ex)
+            {
+                WriteDebugMessage("Unable to configure Windows Forms high DPI mode: " + ex.Message);
+            }
+            catch (NotSupportedException ex)
+            {
+                WriteDebugMessage("Unable to update Windows Forms high DPI mode: " + ex.Message);
+            }
+        }
+
+        [Conditional("DEBUG")]
+        private static void WriteDebugMessage(string message)
+        {
+            Debug.WriteLine(message);
         }
 
         private static void SignalExistingInstance()

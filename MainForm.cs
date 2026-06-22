@@ -62,8 +62,8 @@ namespace GammaPro.WinForms
         private readonly GammaRampService gammaRampService;
         private readonly LocalizationService localizationService;
         private readonly ToolTip toolTip;
-        private readonly Icon windowIcon;
-        private readonly Icon titleIcon;
+        private Icon windowIcon;
+        private Icon titleIcon;
         private readonly Icon trayIconImage;
 
         private HotkeyManager hotkeyManager;
@@ -164,6 +164,18 @@ namespace GammaPro.WinForms
             RegisterSavedHotkeys(configStatus);
         }
 
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            RefreshWindowIcons();
+        }
+
+        protected override void OnDpiChanged(DpiChangedEventArgs e)
+        {
+            base.OnDpiChanged(e);
+            RefreshWindowIcons();
+        }
+
         protected override void WndProc(ref Message m)
         {
             if (hotkeyManager != null)
@@ -216,9 +228,22 @@ namespace GammaPro.WinForms
                 trayMenu = null;
             }
 
-            trayIconImage.Dispose();
-            titleIcon.Dispose();
-            windowIcon.Dispose();
+            if (trayIconImage != null)
+            {
+                trayIconImage.Dispose();
+            }
+
+            if (titleIcon != null)
+            {
+                titleIcon.Dispose();
+                titleIcon = null;
+            }
+
+            if (windowIcon != null)
+            {
+                windowIcon.Dispose();
+                windowIcon = null;
+            }
 
             base.OnFormClosed(e);
         }
@@ -230,6 +255,7 @@ namespace GammaPro.WinForms
             Text = "Gamma Pro";
             Icon = windowIcon;
             AppIcons.ApplyTitleIcon(this, titleIcon);
+            AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
             BackColor = WindowBackgroundColor;
             Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
@@ -275,6 +301,27 @@ namespace GammaPro.WinForms
 
             ResumeLayout(false);
             PerformLayout();
+        }
+
+        private void RefreshWindowIcons()
+        {
+            var dpi = DpiHelper.GetDeviceDpi(this);
+            ReplaceIcon(ref windowIcon, AppIcons.CreateAppIcon(dpi));
+            ReplaceIcon(ref titleIcon, AppIcons.CreateAppTitleIcon(dpi));
+
+            Icon = windowIcon;
+            AppIcons.ApplyTitleIcon(this, titleIcon);
+        }
+
+        private static void ReplaceIcon(ref Icon current, Icon replacement)
+        {
+            var previous = current;
+            current = replacement;
+
+            if (previous != null)
+            {
+                previous.Dispose();
+            }
         }
 
         private void CreateControls()

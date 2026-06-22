@@ -9,7 +9,10 @@ namespace GammaPro.WinForms.Controls
 {
     internal sealed class LutPreviewControl : Control
     {
-        private const int PlotPadding = 14;
+        private const int LogicalPlotPadding = 14;
+        private const int LogicalMinimumSide = 160;
+        private const float LogicalThinLineWidth = 1f;
+        private const float LogicalCurveLineWidth = 2.3f;
 
         private GammaRamp ramp;
         private string channel;
@@ -20,7 +23,6 @@ namespace GammaPro.WinForms.Controls
             channel = GammaSettings.ChannelLinked;
             BackColor = SystemColors.Window;
             DoubleBuffered = true;
-            MinimumSize = new Size(160, 160);
             TabStop = false;
 
             SetStyle(
@@ -29,6 +31,9 @@ namespace GammaPro.WinForms.Controls
                 ControlStyles.ResizeRedraw |
                 ControlStyles.UserPaint,
                 true);
+
+            ApplyDpiMetrics();
+            DpiChangedAfterParent += delegate { ApplyDpiMetrics(); };
         }
 
         public GammaRamp Ramp
@@ -63,31 +68,45 @@ namespace GammaPro.WinForms.Controls
             graphics.SmoothingMode = SmoothingMode.AntiAlias;
             graphics.Clear(BackColor);
 
-            var plotBounds = GetPlotBounds(ClientRectangle);
+            var dpi = DpiHelper.GetDeviceDpi(this);
+            var plotBounds = GetPlotBounds(ClientRectangle, DpiHelper.Scale(LogicalPlotPadding, dpi));
             if (plotBounds.Width <= 2 || plotBounds.Height <= 2)
             {
                 return;
             }
 
-            DrawGrid(graphics, plotBounds);
+            var thinLineWidth = Math.Max(1f, DpiHelper.Scale(LogicalThinLineWidth, dpi));
+            DrawGrid(graphics, plotBounds, thinLineWidth);
 
-            DrawCurve(graphics, plotBounds, GetSelectedCurve(), GetSelectedColor(), 2.3f);
+            DrawCurve(
+                graphics,
+                plotBounds,
+                GetSelectedCurve(),
+                GetSelectedColor(),
+                Math.Max(1f, DpiHelper.Scale(LogicalCurveLineWidth, dpi)));
         }
 
-        private static Rectangle GetPlotBounds(Rectangle clientRectangle)
+        private void ApplyDpiMetrics()
         {
-            var bounds = Rectangle.Inflate(clientRectangle, -PlotPadding, -PlotPadding);
+            var side = DpiHelper.Scale(LogicalMinimumSide, DpiHelper.GetDeviceDpi(this));
+            MinimumSize = new Size(side, side);
+            Invalidate();
+        }
+
+        private static Rectangle GetPlotBounds(Rectangle clientRectangle, int plotPadding)
+        {
+            var bounds = Rectangle.Inflate(clientRectangle, -plotPadding, -plotPadding);
             var side = Math.Min(bounds.Width, bounds.Height);
             var left = bounds.Left + ((bounds.Width - side) / 2);
             var top = bounds.Top + ((bounds.Height - side) / 2);
             return new Rectangle(left, top, side, side);
         }
 
-        private static void DrawGrid(Graphics graphics, Rectangle bounds)
+        private static void DrawGrid(Graphics graphics, Rectangle bounds, float penWidth)
         {
-            using (var gridPen = new Pen(Color.FromArgb(225, 225, 225)))
-            using (var borderPen = new Pen(Color.FromArgb(170, 170, 170)))
-            using (var identityPen = new Pen(Color.FromArgb(145, 145, 145)))
+            using (var gridPen = new Pen(Color.FromArgb(225, 225, 225), penWidth))
+            using (var borderPen = new Pen(Color.FromArgb(170, 170, 170), penWidth))
+            using (var identityPen = new Pen(Color.FromArgb(145, 145, 145), penWidth))
             {
                 identityPen.DashStyle = DashStyle.Dash;
 
