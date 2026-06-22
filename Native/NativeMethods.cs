@@ -81,6 +81,20 @@ namespace GammaPro.WinForms.Native
             IntPtr lParam);
 
         [DllImport("user32.dll", SetLastError = true)]
+        internal static extern IntPtr CreateIconFromResourceEx(
+            byte[] presbits,
+            uint dwResSize,
+            [MarshalAs(UnmanagedType.Bool)] bool fIcon,
+            uint dwVer,
+            int cxDesired,
+            int cyDesired,
+            uint flags);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool DestroyIcon(IntPtr hIcon);
+
+        [DllImport("user32.dll", SetLastError = true)]
         internal static extern int GetSystemMetricsForDpi(
             int nIndex,
             uint dpi);

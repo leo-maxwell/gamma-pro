@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Globalization;
 using System.Threading;
 using System.Windows.Forms;
+using Microsoft.Win32;
 using GammaPro.WinForms.Controls;
 using GammaPro.WinForms.Models;
 using GammaPro.WinForms.Services;
@@ -65,7 +66,7 @@ namespace GammaPro.WinForms
         private readonly ToolTip toolTip;
         private Icon windowIcon;
         private Icon titleIcon;
-        private readonly Icon trayIconImage;
+        private Icon trayIconImage;
 
         private HotkeyManager hotkeyManager;
         private RegisteredWaitHandle activationRegistration;
@@ -153,6 +154,8 @@ namespace GammaPro.WinForms
             pendingHotkey = activeProfile.Hotkey == null ? null : activeProfile.Hotkey.Clone();
 
             InitializeComponent();
+            SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
+            SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
             hotkeyManager = new HotkeyManager(this);
             RegisterActivationSignal();
 
@@ -169,12 +172,14 @@ namespace GammaPro.WinForms
         {
             base.OnHandleCreated(e);
             RefreshWindowIcons();
+            RefreshTrayIcon();
         }
 
         protected override void OnDpiChanged(DpiChangedEventArgs e)
         {
             base.OnDpiChanged(e);
             RefreshWindowIcons();
+            RefreshTrayIcon();
             ApplyCompactRowMetrics();
         }
 
@@ -216,6 +221,9 @@ namespace GammaPro.WinForms
                 activationRegistration.Unregister(null);
                 activationRegistration = null;
             }
+
+            SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
+            SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
 
             if (hotkeyManager != null)
             {
@@ -262,7 +270,7 @@ namespace GammaPro.WinForms
 
             Text = "Gamma Pro";
             Icon = windowIcon;
-            AppIcons.ApplyTitleIcon(this, titleIcon);
+            AppIcons.ApplyWindowIcons(this, windowIcon, titleIcon);
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
             BackColor = WindowBackgroundColor;
@@ -318,7 +326,56 @@ namespace GammaPro.WinForms
             ReplaceIcon(ref titleIcon, AppIcons.CreateAppTitleIcon(dpi));
 
             Icon = windowIcon;
-            AppIcons.ApplyTitleIcon(this, titleIcon);
+            AppIcons.ApplyWindowIcons(this, windowIcon, titleIcon);
+        }
+
+        private void RefreshTrayIcon()
+        {
+            var dpi = IsHandleCreated ? DpiHelper.GetDeviceDpi(this) : DpiHelper.BaseDpi;
+            var previous = trayIconImage;
+            trayIconImage = AppIcons.CreateTrayIcon(dpi);
+
+            if (trayIcon != null)
+            {
+                trayIcon.Icon = trayIconImage;
+            }
+
+            if (previous != null)
+            {
+                previous.Dispose();
+            }
+        }
+
+        private void OnDisplaySettingsChanged(object sender, EventArgs e)
+        {
+            QueueTrayIconRefresh();
+        }
+
+        private void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
+        {
+            if (e.Category == UserPreferenceCategory.General
+                || e.Category == UserPreferenceCategory.Icon
+                || e.Category == UserPreferenceCategory.VisualStyle
+                || e.Category == UserPreferenceCategory.Window)
+            {
+                QueueTrayIconRefresh();
+            }
+        }
+
+        private void QueueTrayIconRefresh()
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            if (IsHandleCreated && InvokeRequired)
+            {
+                BeginInvoke(new MethodInvoker(RefreshTrayIcon));
+                return;
+            }
+
+            RefreshTrayIcon();
         }
 
         private static void ReplaceIcon(ref Icon current, Icon replacement)

@@ -17,7 +17,7 @@ namespace GammaPro.WinForms
 
             Text = "About Gamma Pro";
             Icon = windowIcon;
-            AppIcons.ApplyTitleIcon(this, titleIcon);
+            AppIcons.ApplyWindowIcons(this, windowIcon, titleIcon);
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
             StartPosition = FormStartPosition.CenterParent;
@@ -100,7 +100,7 @@ namespace GammaPro.WinForms
             ReplaceIcon(ref titleIcon, AppIcons.CreateAppTitleIcon(dpi));
 
             Icon = windowIcon;
-            AppIcons.ApplyTitleIcon(this, titleIcon);
+            AppIcons.ApplyWindowIcons(this, windowIcon, titleIcon);
         }
 
         private static void ReplaceIcon(ref Icon current, Icon replacement)
