@@ -1,0 +1,49 @@
+# Visual Studio local state
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Build output
+[Bb]in/
+[Oo]bj/
+Debug/
+Release/
+x64/
+x86/
+ARM64/
+
+# .NET and MSBuild generated files
+*.cache
+*.log
+*.tlog
+*.lastbuildstate
+*.generated.cs
+*.g.cs
+*.g.i.cs
+*.xbf
+*.pdb
+*.ilk
+*.obj
+*.dll
+*.exe
+
+# Publish and package output
+[Aa]pp[Pp]ackages/
+[Pp]ublish/
+*.appx
+*.appxsym
+*.appxbundle
+*.msix
+*.msixbundle
+
+# Local signing material
+*.pfx
+
+# OS/editor noise
+Thumbs.db
+Desktop.ini
+*.swp
+*.tmp
+*~
